@@ -1,0 +1,255 @@
+<main class="page">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">
+        ESPN · Major League Soccer
+        @if (season()) {
+          · temporada {{ season() }}
+        }
+      </p>
+      <h1>Painel da MLS</h1>
+      <p class="hero__text">
+        Acompanhe jogos e placares da MLS, consulte outras datas, filtre por franquia e escolha seu
+        franquia favorita.
+      </p>
+    </div>
+    @if (favoriteClub.club(); as club) {
+      <div class="hero__saved">
+        <span aria-hidden="true">♥</span>
+        <span
+          >Franquia favorita: <strong>{{ club.name }}</strong></span
+        >
+      </div>
+    } @else {
+      <a class="hero__saved" routerLink="/classificacao"
+        ><span aria-hidden="true">🏆</span><span>Ver classificação</span></a
+      >
+    }
+  </section>
+
+  @if (favoriteClub.club(); as club) {
+    <section class="panel favorite" aria-label="Resumo da franquia favorita">
+      <div>
+        <p class="eyebrow">Sua franquia</p>
+        <h2>♥ {{ club.name }}</h2>
+        <p class="muted">
+          @if (favoritePosition(); as row) {
+            {{ row.rank }}º na classificação · {{ row.points }} pontos · saldo {{ row.goalDiff }}
+          } @else {
+            Posição na classificação indisponível.
+          }
+          @if (favoriteSummary(); as s) {
+            · nestes jogos: {{ s.wins }}V {{ s.draws }}E {{ s.losses }}D
+          }
+        </p>
+      </div>
+      <div class="card__actions">
+        <button
+          type="button"
+          class="btn"
+          [class.btn--saved]="teamId() === club.id"
+          (click)="showFavoriteOnly()"
+        >
+          {{ teamId() === club.id ? 'Mostrar todas as franquias' : 'Só jogos do favorito' }}
+        </button>
+        <button type="button" class="btn btn--ghost" (click)="favoriteClub.clear()">
+          Remover favorito
+        </button>
+      </div>
+    </section>
+  }
+
+  <section class="panel filters" aria-label="Filtros de jogos">
+    <label class="field">
+      <span>Data dos jogos</span>
+      <input type="date" [formControl]="dateControl" (change)="applyDate()" />
+    </label>
+    <label class="field">
+      <span>Franquia</span>
+      <select [formControl]="teamControl">
+        <option value="">Todas as franquias</option>
+        @for (t of teams(); track t.id) {
+          <option [value]="t.id">{{ t.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      <span>Situação</span>
+      <select [formControl]="stateControl">
+        <option value="">Todas</option>
+        <option value="in">Ao vivo</option>
+        <option value="post">Encerrados</option>
+        <option value="pre">Agendados</option>
+      </select>
+    </label>
+    <label class="field field--grow">
+      <span>Buscar</span>
+      <input
+        type="search"
+        [formControl]="searchControl"
+        placeholder="Franquia, estádio ou cidade"
+      />
+    </label>
+    <button type="button" class="btn btn--ghost" (click)="showCurrentRound()">Rodada atual</button>
+  </section>
+
+  @if (!loading() && !error() && matches().length) {
+    <section class="stats" aria-label="Resumo dos jogos">
+      <div class="stat">
+        <span>Jogos carregados</span><strong>{{ matches().length }}</strong>
+      </div>
+      <div class="stat">
+        <span>Ao vivo</span><strong>{{ liveCount() }}</strong>
+      </div>
+      <div class="stat">
+        <span>Encerrados</span><strong>{{ finishedCount() }}</strong>
+      </div>
+      <div class="stat">
+        <span>Gols</span><strong>{{ goals() }}</strong>
+      </div>
+    </section>
+  }
+
+  <section class="results" aria-labelledby="matches-title" [attr.aria-busy]="loading()">
+    <div class="results__head">
+      <h2 id="matches-title">
+        {{ selectedDate() ? 'Jogos da data selecionada' : 'Jogos da rodada' }}
+      </h2>
+      @if (periodLabel() && !loading()) {
+        <span class="muted">{{ periodLabel() }}</span>
+      }
+    </div>
+
+    @if (fallbackNote(); as note) {
+      <p class="alert alert--warn" role="status">{{ note }}</p>
+    }
+
+    @if (loading()) {
+      <div class="state" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Carregando jogos da MLS…</p>
+      </div>
+    } @else if (error(); as msg) {
+      <div class="state state--error" role="alert">
+        <span aria-hidden="true">⚠️</span>
+        <p>{{ msg }}</p>
+        <button type="button" class="btn btn--primary" (click)="retry()">Tentar novamente</button>
+      </div>
+    } @else if (!matches().length) {
+      <div class="state">
+        <span aria-hidden="true">⚽</span>
+        <p>
+          @if (selectedDate()) {
+            Nenhum jogo da MLS nesta data. Escolha outra data ou volte para a rodada atual.
+          } @else {
+            Nenhum jogo disponível no momento. Confira a classificação enquanto a próxima rodada não
+            começa.
+          }
+        </p>
+        <div class="card__actions">
+          <button type="button" class="btn btn--ghost" (click)="showCurrentRound()">
+            Ver rodada atual
+          </button>
+          <a class="btn btn--primary" routerLink="/classificacao">Ver classificação</a>
+        </div>
+      </div>
+    } @else if (!visible().length) {
+      <div class="state">
+        <span aria-hidden="true">🧹</span>
+        <p>Nenhum jogo corresponde aos filtros.</p>
+        <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+          Limpar filtros
+        </button>
+      </div>
+    } @else {
+      <ul class="cards cards--grid matches">
+        @for (m of visible(); track m.id) {
+          <li class="card match" [class.match--live]="m.state === 'in'">
+            <div class="card__meta match__meta">
+              <span
+                class="badge"
+                [class.badge--live]="m.state === 'in'"
+                [class.badge--soft]="m.state !== 'in'"
+              >
+                {{ m.statusText }}
+                @if (m.clock) {
+                  · {{ m.clock }}
+                }
+              </span>
+              <span>{{ formatDateTime(m.date) }}</span>
+            </div>
+            <div class="match__teams">
+              <div class="team" [class.team--winner]="m.home.winner">
+                @if (m.home.team.logo; as logo) {
+                  <img
+                    [src]="logo"
+                    alt=""
+                    width="36"
+                    height="36"
+                    loading="lazy"
+                    (error)="hideBrokenLogo($event)"
+                  />
+                }
+                <span class="team__name">
+                  {{ m.home.team.shortName }}
+                  @if (favoriteClub.isFavorite(m.home.team.id)) {
+                    <span aria-label="Franquia favorita">♥</span>
+                  }
+                </span>
+                <button
+                  type="button"
+                  class="fav"
+                  [attr.aria-pressed]="favoriteClub.isFavorite(m.home.team.id)"
+                  [attr.aria-label]="'Definir ' + m.home.team.name + ' como franquia favorita'"
+                  (click)="toggleFavorite(m.home.team)"
+                >
+                  {{ favoriteClub.isFavorite(m.home.team.id) ? '♥' : '♡' }}
+                </button>
+              </div>
+              <div class="match__score" [attr.aria-label]="'Placar: ' + scoreText(m)">
+                @if (m.home.score !== null && m.away.score !== null) {
+                  <span>{{ m.home.score }}</span><small>x</small><span>{{ m.away.score }}</span>
+                } @else {
+                  <span class="match__vs">vs</span>
+                }
+              </div>
+              <div class="team team--away" [class.team--winner]="m.away.winner">
+                <button
+                  type="button"
+                  class="fav"
+                  [attr.aria-pressed]="favoriteClub.isFavorite(m.away.team.id)"
+                  [attr.aria-label]="'Definir ' + m.away.team.name + ' como franquia favorita'"
+                  (click)="toggleFavorite(m.away.team)"
+                >
+                  {{ favoriteClub.isFavorite(m.away.team.id) ? '♥' : '♡' }}
+                </button>
+                <span class="team__name">
+                  @if (favoriteClub.isFavorite(m.away.team.id)) {
+                    <span aria-label="Franquia favorita">♥</span>
+                  }
+                  {{ m.away.team.shortName }}
+                </span>
+                @if (m.away.team.logo; as logo) {
+                  <img
+                    [src]="logo"
+                    alt=""
+                    width="36"
+                    height="36"
+                    loading="lazy"
+                    (error)="hideBrokenLogo($event)"
+                  />
+                }
+              </div>
+            </div>
+            <p class="match__venue">
+              📍 {{ m.venue }}
+              @if (m.city) {
+                · {{ m.city }}
+              }
+            </p>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

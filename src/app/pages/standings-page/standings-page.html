@@ -1,0 +1,243 @@
+<main class="page">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">
+        ESPN · Major League Soccer
+        @if (season()) {
+          · temporada {{ season() }}
+        }
+      </p>
+      <h1>Classificação por conferência</h1>
+      <p class="hero__text">
+        Veja pontos, jogos, vitórias, saldo de gols e as zonas de classificação para os playoffs da
+        MLS Cup nas Conferências Leste e Oeste. Marque sua franquia favorita para destacá-la.
+      </p>
+    </div>
+    <a class="btn btn--ghost" routerLink="/">← Ver jogos</a>
+  </section>
+
+  @if (!loading() && !error() && rows().length) {
+    <section class="stats" aria-label="Destaques da classificação">
+      @for (l of leaders(); track l.conference) {
+        <div class="stat">
+          <span>Líder · {{ l.conference }}</span>
+          <strong>{{ l.row?.team?.shortName }}</strong>
+          <small>{{ l.row?.points }} pontos</small>
+        </div>
+      }
+      <div class="stat">
+        <span>Melhor ataque</span>
+        <strong>{{ bestAttack()?.team?.shortName }}</strong>
+        <small>{{ bestAttack()?.goalsFor }} gols pró</small>
+      </div>
+      <div class="stat">
+        <span>Melhor defesa</span>
+        <strong>{{ bestDefense()?.team?.shortName }}</strong>
+        <small>{{ bestDefense()?.goalsAgainst }} gols sofridos</small>
+      </div>
+      <div class="stat">
+        <span>Gols na temporada</span>
+        <strong>{{ totalGoals() }}</strong>
+        <small>{{ rows().length }} franquias</small>
+      </div>
+    </section>
+  }
+
+  @if (favoriteClub.club(); as club) {
+    <section class="panel favorite" aria-label="Resumo da franquia favorita">
+      <div>
+        <p class="eyebrow">Sua franquia</p>
+        <h2>♥ {{ club.name }}</h2>
+        <p class="muted">
+          @if (favoriteRow(); as f) {
+            {{ f.row.rank }}º na {{ f.conference }} · {{ f.row.points }} pontos · saldo
+            {{ goalDiffText(f.row.goalDiff) }}
+          } @else {
+            Posição na classificação indisponível.
+          }
+        </p>
+      </div>
+      <button type="button" class="btn btn--ghost" (click)="favoriteClub.clear()">
+        Remover favorito
+      </button>
+    </section>
+  }
+
+  <section class="panel filters" aria-label="Filtros da classificação">
+    <label class="field field--grow">
+      <span>Buscar franquia</span>
+      <input
+        type="search"
+        [formControl]="search"
+        placeholder="Ex.: Inter Miami, LA Galaxy, Seattle"
+      />
+    </label>
+    <div class="field">
+      <span id="conf-label">Conferência</span>
+      <div class="segmented" role="group" aria-labelledby="conf-label">
+        <button
+          type="button"
+          class="btn"
+          [class.btn--saved]="conference() === 'all'"
+          [attr.aria-pressed]="conference() === 'all'"
+          (click)="setConference('all')"
+        >
+          Todas
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn--saved]="conference() === 'east'"
+          [attr.aria-pressed]="conference() === 'east'"
+          (click)="setConference('east')"
+        >
+          Leste
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn--saved]="conference() === 'west'"
+          [attr.aria-pressed]="conference() === 'west'"
+          (click)="setConference('west')"
+        >
+          Oeste
+        </button>
+      </div>
+    </div>
+    <label class="field">
+      <span>Temporada</span>
+      <select [formControl]="seasonControl" (change)="changeSeason()">
+        <option value="">Atual</option>
+        @for (y of seasonOptions; track y) {
+          <option [value]="y">{{ y }}</option>
+        }
+      </select>
+    </label>
+    @if (favoriteClub.club(); as club) {
+      <button
+        type="button"
+        class="btn"
+        [class.btn--saved]="onlyFavorite()"
+        [attr.aria-pressed]="onlyFavorite()"
+        (click)="onlyFavorite.set(!onlyFavorite())"
+      >
+        ♥ Só {{ club.name }}
+      </button>
+    }
+  </section>
+
+  <section aria-labelledby="table-title" [attr.aria-busy]="loading()">
+    <h2 id="table-title" class="sr-only">Classificação</h2>
+    @if (loading()) {
+      <div class="state" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Carregando classificação…</p>
+      </div>
+    } @else if (error(); as msg) {
+      <div class="state state--error" role="alert">
+        <span aria-hidden="true">⚠️</span>
+        <p>{{ msg }}</p>
+        <button type="button" class="btn btn--primary" (click)="load()">Tentar novamente</button>
+      </div>
+    } @else if (!rows().length) {
+      <div class="state">
+        <span aria-hidden="true">🏆</span>
+        <p>A classificação desta temporada ainda não está disponível.</p>
+      </div>
+    } @else if (!visibleCount()) {
+      <div class="state">
+        <span aria-hidden="true">🧹</span>
+        <p>Nenhuma franquia corresponde ao filtro.</p>
+      </div>
+    } @else {
+      <div class="conferences">
+        @for (conf of visibleConferences(); track conf.id) {
+          <div class="conference">
+            <h3 class="conference__title">{{ conf.name }}</h3>
+            <div class="table-wrap">
+              <table class="table">
+                <caption class="sr-only">
+                  Classificação da
+                  {{
+                    conf.name
+                  }}
+                  da MLS
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="num">#</th>
+                    <th scope="col"><span class="sr-only">Favorito</span>♥</th>
+                    <th scope="col">Franquia</th>
+                    <th scope="col" class="num" title="Pontos">P</th>
+                    <th scope="col" class="num" title="Jogos">J</th>
+                    <th scope="col" class="num" title="Vitórias">V</th>
+                    <th scope="col" class="num" title="Empates">E</th>
+                    <th scope="col" class="num" title="Derrotas">D</th>
+                    <th scope="col" class="num" title="Gols pró">GP</th>
+                    <th scope="col" class="num" title="Gols contra">GC</th>
+                    <th scope="col" class="num" title="Saldo de gols">SG</th>
+                    <th scope="col" class="num" title="Aproveitamento">%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of conf.rows; track row.team.id) {
+                    <tr
+                      [class]="'zone-' + zone(row, conf.rows.length)"
+                      [class.row--favorite]="favoriteClub.isFavorite(row.team.id)"
+                    >
+                      <td class="num rank">{{ row.rank }}</td>
+                      <td>
+                        <button
+                          type="button"
+                          class="fav"
+                          [attr.aria-pressed]="favoriteClub.isFavorite(row.team.id)"
+                          [attr.aria-label]="'Definir ' + row.team.name + ' como franquia favorita'"
+                          (click)="toggleFavorite(row.team)"
+                        >
+                          {{ favoriteClub.isFavorite(row.team.id) ? '♥' : '♡' }}
+                        </button>
+                      </td>
+                      <td>
+                        <span class="club">
+                          @if (row.team.logo; as logo) {
+                            <img
+                              [src]="logo"
+                              alt=""
+                              width="24"
+                              height="24"
+                              loading="lazy"
+                              (error)="hideBrokenLogo($event)"
+                            />
+                          }
+                          {{ row.team.name }}
+                        </span>
+                      </td>
+                      <td class="num">
+                        <strong>{{ row.points }}</strong>
+                      </td>
+                      <td class="num">{{ row.played }}</td>
+                      <td class="num">{{ row.wins }}</td>
+                      <td class="num">{{ row.draws }}</td>
+                      <td class="num">{{ row.losses }}</td>
+                      <td class="num">{{ row.goalsFor }}</td>
+                      <td class="num">{{ row.goalsAgainst }}</td>
+                      <td class="num">{{ goalDiffText(row.goalDiff) }}</td>
+                      <td class="num">
+                        {{ row.played ? ((row.points / (row.played * 3)) * 100).toFixed(0) : 0 }}%
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+      <ul class="legend" aria-label="Legenda das zonas">
+        <li><span class="dot dot--playoffs"></span> Playoffs da MLS Cup, 1ª rodada (1º ao 7º)</li>
+        <li><span class="dot dot--wild-card"></span> Wild Card dos playoffs (8º e 9º)</li>
+        <li><span class="dot dot--favorite"></span> Franquia favorita</li>
+      </ul>
+    }
+  </section>
+</main>
